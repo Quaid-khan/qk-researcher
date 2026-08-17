@@ -28,3 +28,6 @@
 - [x] Make duplicate research-job creation idempotent and enable archive rows to reopen a completed report for browser-based provenance review.
 - [x] Verify a persisted HBL report can be opened from the archive and visibly renders exchange, listing, currency, source, and limitation labels.
 - [x] Add a full archived-HBL report render test covering the displayed exchange, listing, currency, source, and limitation content.
+- [x] Review project behavior and current documentation to prepare an accurate public README.
+- [x] Create an attractive README covering QK Researcher features, architecture, setup, use flow, security boundary, evidence standards, and international coverage limits.
+- [ ] Validate the README and synchronize it to the public GitHub repository.
