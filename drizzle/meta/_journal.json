@@ -15,6 +15,13 @@
       "when": 1786978329257,
       "tag": "0001_overrated_talon",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1786988787820,
+      "tag": "0002_chubby_amazoness",
+      "breakpoints": true
     }
   ]
 }

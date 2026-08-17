@@ -25,6 +25,18 @@ The Gemini API returned a 404 explaining that `gemini-2.5-flash` is unavailable 
 
 The evidence-selection logic now chooses the most recent eligible 10-K or 10-Q fact across all compatible XBRL tag candidates, rather than stopping at the first tag present. This guards against an older taxonomy tag suppressing a newer compatible revenue metric. Gemini calls also retry short-lived 429 and 5xx availability responses before reporting a clear retry message to the user.
 
+## International-route validation
+
+On 2026-08-17, the `HBL` route completed successfully as job `job_hbl_global_20260818`. QK Researcher resolved **Habib Bank Limited** to `PSX:HBL`, linked the Pakistan Stock Exchange issuer profile, and mapped the exchange listing to `HBL.KA` for currency-labelled annual fundamentals. The report persisted its ReAct trace, scorecard, citations, and PDF artifact. The resulting table identified PKR as the reporting currency and showed fiscal 2025 annual revenue of PKR 338.11B, net income of PKR 66.72B, and operating cash flow of PKR 1,696.47B from the provider-backed route; operating income was explicitly marked as not reported.
+
+The final HBL validation job `job_hbl_exchange_20260818` also confirmed that the response and report carry an explicit **Pakistan Stock Exchange (PSX)** exchange label, the mapped **HBL.KA** listing symbol, PKR currency, source citations, and an international-evidence limitation. The final test suite contains 16 passing tests across five files, including direct report-markdown and dashboard-metadata helper coverage; TypeScript validation passes.
+
+The browser-launched HBL job `job_81c0c9c2741140` completed successfully after the empty-content retry enhancement was deployed, confirming that the standard dashboard execution path persists an international report. The final test suite has 17 passing tests across five files, including server-rendered verification of the exchange, listing, and route provenance component. The connected browser timed out while reading the completed page, but the persisted job status, direct report test, and component-render test independently confirm the completed presentation contract.
+
+Archive retrieval is now idempotent for already-completed job IDs and the dashboard archive can reopen a report by setting the active job in the URL. The final full-page validation at `/?job=job_hbl_archive_20260818#research-console` visibly rendered the HBL report with **Pakistan Stock Exchange (PSX)**, **HBL.KA**, **PSX:HBL.KA**, PKR, annual-period evidence, provider source labels, the explicit international-evidence limitation, scorecard, trace, citations, financial table, and PDF link. The responsive archive controls were also reviewed at desktop and mobile sizes.
+
+After extracting the completed-report panel into a dedicated component, the same URL was revalidated visually. A full archived-HBL panel render test asserts the exchange, listing symbol, source route, PKR currency, Yahoo Finance evidence-source label, and issuer-or-exchange verification limitation in the rendered markup. The final test suite contains 20 passing tests across five files, and TypeScript validation passes.
+
 ## Release note
 
 The live trace display may remain empty after a browser reload because it is scoped to the in-memory active job identifier. Trace events are persisted in the database. This presentation limitation does not affect report generation, citations, scorecards, artifact storage, or the server-side credential boundary.

@@ -63,6 +63,9 @@ export async function createResearchJob(input: {
   await db.insert(researchJobs).values({
     ...input,
     companyName: null,
+    exchange: null,
+    listingSymbol: null,
+    sourceRoute: null,
     status: "running",
     reportMarkdown: null,
     reportSummary: null,
@@ -78,7 +81,7 @@ export async function createResearchJob(input: {
 
 export async function updateResearchJob(
   id: string,
-  update: Partial<Pick<ResearchJob, "companyName" | "status" | "reportMarkdown" | "reportSummary" | "citations" | "financials" | "scorecard" | "reportUrl" | "errorMessage" | "completedAt">>,
+  update: Partial<Pick<ResearchJob, "companyName" | "exchange" | "listingSymbol" | "sourceRoute" | "status" | "reportMarkdown" | "reportSummary" | "citations" | "financials" | "scorecard" | "reportUrl" | "errorMessage" | "completedAt">>,
 ) {
   const db = requireDb(await getDb());
   await db.update(researchJobs).set(update).where(eq(researchJobs.id, id));

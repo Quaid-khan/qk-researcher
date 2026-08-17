@@ -13,3 +13,18 @@
 - [x] Add unit tests for backend procedures and critical research-job state handling.
 - [x] Verify responsive UI, research workflow behavior, and production readiness.
 - [x] Save a release checkpoint after all completed items are marked.
+- [x] Inspect the intended GitHub repository connection and determine whether the completed QK Researcher project can be transferred without overwriting unrelated work.
+- [x] Prepare a clean, secret-safe repository transfer package for the approved branch.
+- [x] Confirm the repository and branch with the user before any external code push, then report the internship-submission status limitation.
+- [x] Confirm the exact new GitHub repository name and visibility before creating it.
+- [x] Create the approved new GitHub repository and push the validated QK Researcher release commit.
+- [x] Assess international company-identifier coverage and select evidence sources beyond SEC EDGAR without reducing U.S. filing quality.
+- [x] Add multi-source issuer resolution and clearly label the evidence provider, exchange, currency, fiscal period, and source limitations in reports.
+- [x] Validate a U.S. SEC EDGAR issuer and an eligible international issuer, then document supported symbols and coverage limitations.
+- [x] Add explicit exchange and listing-symbol fields to international research output, report, and UI, with test coverage for source, currency, exchange, and limitation labels.
+- [x] Add direct tests for international report metadata and the rendered exchange/listing metadata helper, then verify the final report presentation path.
+- [x] Retry transient empty Gemini synthesis responses so a completed evidence retrieval is not discarded when the model returns no text.
+- [x] Complete a successful browser-based HBL report run and confirm exchange, listing, currency, source, and limitation labels render.
+- [x] Make duplicate research-job creation idempotent and enable archive rows to reopen a completed report for browser-based provenance review.
+- [x] Verify a persisted HBL report can be opened from the archive and visibly renders exchange, listing, currency, source, and limitation labels.
+- [x] Add a full archived-HBL report render test covering the displayed exchange, listing, currency, source, and limitation content.

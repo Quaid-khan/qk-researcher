@@ -27,3 +27,9 @@ Each report uses SEC EDGAR Company Facts as the primary numerical source and lab
 ## Validation Note
 
 The public dashboard renders with both server-only readiness indicators enabled after credential validation. The first MSFT execution exposed a database-driver incompatibility with generated `DEFAULT` placeholders when inserting nullable job fields. QK Researcher now explicitly initializes nullable persistence columns before job creation; unit and type checks passed after the correction. A live Gemini probe confirmed that `gemini-2.5-flash` is unavailable to new users despite appearing in the model list. QK Researcher therefore uses `gemini-3.6-flash`, the model explicitly returned by the API as the supported replacement for this key.
+
+## International Issuer Routing
+
+SEC EDGAR remains the primary evidence route for U.S. issuers. When an input cannot be resolved through the SEC directory, QK Researcher first checks a supported Pakistan Stock Exchange issuer route, including a direct `HBL` resolution to Habib Bank Limited. It then retrieves annual, currency-labelled statement metrics for the mapped exchange listing (`HBL.KA`) through a provider-backed international fundamentals route. Other exchange-qualified symbols, such as `VOD.L`, `RELIANCE.NS`, and `RY.TO`, can use the same international listing path when the provider exposes coverage.
+
+International provider metrics are visibly labelled with their currency and source, and the report states that material facts should be verified against issuer or exchange disclosures. This is deliberately not described as universal coverage: no single free public source provides complete, equally reliable filings and fundamentals for every company in every jurisdiction.

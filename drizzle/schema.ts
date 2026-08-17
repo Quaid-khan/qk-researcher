@@ -28,6 +28,7 @@ export type FinancialMetric = {
   unit: string;
   period: string;
   filed: string;
+  source?: string;
 };
 
 export type EvaluationScorecard = {
@@ -44,6 +45,9 @@ export const researchJobs = mysqlTable("researchJobs", {
   id: varchar("id", { length: 48 }).primaryKey(),
   ticker: varchar("ticker", { length: 16 }).notNull(),
   companyName: varchar("companyName", { length: 255 }),
+  exchange: varchar("exchange", { length: 255 }),
+  listingSymbol: varchar("listingSymbol", { length: 32 }),
+  sourceRoute: varchar("sourceRoute", { length: 128 }),
   task: text("task").notNull(),
   status: mysqlEnum("status", ["queued", "running", "succeeded", "failed"]).default("queued").notNull(),
   sessionId: varchar("sessionId", { length: 64 }).notNull(),

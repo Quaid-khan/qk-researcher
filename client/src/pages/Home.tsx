@@ -20,7 +20,8 @@ import {
   TerminalSquare,
   Zap,
 } from "lucide-react";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import React, { FormEvent, useEffect, useState } from "react";
+import type { EvaluationScorecard, FinancialMetric, ReportCitation } from "../../../drizzle/schema";
 
 const scoreLabels = [
   ["Factual accuracy", "factualAccuracy"],
@@ -45,10 +46,83 @@ function MetricChip({ icon: Icon, label, value }: { icon: typeof Activity; label
   );
 }
 
+function formatMetric(value: number | null, unit: string) {
+  if (value === null) return "Not reported";
+  const number = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(value);
+  return unit === "USD" ? `$${number}` : `${unit} ${number}`;
+}
+
+export function getReportEntityMetadata(exchange: string, listingSymbol: string, route: string) {
+  return [
+    { label: "EXCHANGE", value: exchange },
+    { label: "LISTING", value: listingSymbol },
+    { label: "ROUTE", value: route },
+  ];
+}
+
+export function ReportEntityMetadata({ exchange, listingSymbol, route }: { exchange: string; listingSymbol: string; route: string }) {
+  return <div className="report-entity-meta">{getReportEntityMetadata(exchange, listingSymbol, route).map(item => <span key={item.label}>{item.label} <b>{item.value}</b></span>)}</div>;
+}
+
+type RenderedReport = {
+  ticker: string;
+  companyName: string;
+  cik: string;
+  exchange: string;
+  listingSymbol: string;
+  reportMarkdown: string;
+  citations: ReportCitation[];
+  financials: FinancialMetric[];
+};
+
+export function CompletedReportContent({ output }: { output: RenderedReport }) {
+  const reportLines = output.reportMarkdown.split("\n").filter(Boolean);
+  return <div className="report-content">
+    <ReportEntityMetadata exchange={output.exchange} listingSymbol={output.listingSymbol} route={output.cik} />
+    <div className="report-narrative">{reportLines.map((line, index) => line.startsWith("#") ? <h3 key={`${line}-${index}`}>{line.replace(/^#+\s*/, "")}</h3> : line.startsWith("|") ? null : <p key={`${line}-${index}`}>{line}</p>)}</div>
+    <div className="financial-table-wrap"><h3>FINANCIAL EVIDENCE</h3><table><thead><tr><th>Metric</th><th>Reported value</th><th>Currency</th><th>Period end</th><th>Filed</th><th>Evidence source</th></tr></thead><tbody>{output.financials.map(row => <tr key={row.label}><td>{row.label}</td><td>{formatMetric(row.value, row.unit)}</td><td>{row.unit}</td><td>{row.period}</td><td>{row.filed || "—"}</td><td>{row.source ?? "SEC EDGAR Company Facts"}</td></tr>)}</tbody></table></div>
+    <div className="citation-list"><h3>PRIMARY-SOURCE CITATIONS</h3>{output.citations.map((citation, index) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer"><span>[{index + 1}]</span><div><b>{citation.label}</b><p>{citation.excerpt}</p></div><ExternalLink size={15} /></a>)}</div>
+  </div>;
+}
+
+type ArchivedResearchJob = {
+  status: string;
+  ticker: string;
+  companyName: string | null;
+  exchange: string | null;
+  listingSymbol: string | null;
+  sourceRoute: string | null;
+  sessionId: string;
+  reportMarkdown: string | null;
+  reportSummary: string | null;
+  citations: ReportCitation[] | null;
+  financials: FinancialMetric[] | null;
+  scorecard: EvaluationScorecard | null;
+  reportUrl: string | null;
+};
+
+export function restoreArchivedOutput(job: ArchivedResearchJob | null | undefined) {
+  if (!job || job.status !== "succeeded" || !job.reportMarkdown || !job.scorecard) return undefined;
+  return {
+    ticker: job.ticker,
+    companyName: job.companyName ?? job.ticker,
+    cik: job.sourceRoute ?? "Persisted research result",
+    exchange: job.exchange ?? "Stored research result",
+    listingSymbol: job.listingSymbol ?? job.ticker,
+    sessionId: job.sessionId,
+    reportMarkdown: job.reportMarkdown,
+    reportSummary: job.reportSummary ?? "",
+    citations: Array.isArray(job.citations) ? job.citations : [],
+    financials: Array.isArray(job.financials) ? job.financials : [],
+    scorecard: job.scorecard,
+    reportUrl: job.reportUrl ?? "",
+  };
+}
+
 export default function Home() {
   const [ticker, setTicker] = useState("MSFT");
-  const [task, setTask] = useState("Analyze financial performance, cash generation, and disclosure limitations using SEC EDGAR evidence.");
-  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [task, setTask] = useState("Analyze financial performance, cash generation, reporting currency, and source limitations using available evidence.");
+  const [activeJobId, setActiveJobId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("job"));
   const [visibleTrace, setVisibleTrace] = useState(0);
   const configQuery = trpc.research.configuration.useQuery();
   const historyQuery = trpc.research.history.useQuery(undefined, { refetchInterval: 15_000 });
@@ -63,7 +137,9 @@ export default function Home() {
     },
   );
   const trace = jobQuery.data?.trace ?? executeMutation.data?.trace ?? [];
-  const output = executeMutation.data?.output;
+  const persistedJob = jobQuery.data?.job;
+  const restoredOutput = restoreArchivedOutput(persistedJob);
+  const output = executeMutation.data?.jobId === activeJobId ? executeMutation.data.output : restoredOutput;
   const isRunning = executeMutation.isPending;
 
   useEffect(() => {
@@ -82,7 +158,6 @@ export default function Home() {
   }, [trace.length, isRunning, activeJobId]);
 
   const surfacedTrace = trace.slice(0, Math.max(visibleTrace, isRunning ? 1 : trace.length));
-  const reportLines = useMemo(() => output?.reportMarkdown.split("\n").filter(Boolean) ?? [], [output?.reportMarkdown]);
 
   function launchResearch(event: FormEvent) {
     event.preventDefault();
@@ -122,9 +197,9 @@ export default function Home() {
           <div className="eyebrow"><span>01</span> AUTONOMOUS FINANCIAL INTELLIGENCE</div>
           <div className="hero-grid">
             <div>
-              <p className="hero-kicker">PRIMARY-SOURCE ANALYSIS // SEC EDGAR + GEMINI</p>
+              <p className="hero-kicker">EVIDENCE-FIRST ANALYSIS // SEC EDGAR + GLOBAL ROUTES + GEMINI</p>
               <h1>Turn filings into <em>decision-grade</em> evidence.</h1>
-              <p className="hero-copy">QK Researcher deploys a server-side ReAct workflow to resolve issuers, retrieve XBRL facts, trace its evidence path, and create a cited research report without exposing sensitive credentials.</p>
+              <p className="hero-copy">QK Researcher deploys a server-side ReAct workflow to resolve U.S. issuers through SEC EDGAR and supported international listings through source-labelled provider routes, then creates a cited report without exposing sensitive credentials.</p>
               <div className="hero-actions">
                 <button className="neon-button" onClick={() => document.getElementById("research-console")?.scrollIntoView({ behavior: "smooth" })}>
                   <Zap size={17} fill="currentColor" /> INITIATE RESEARCH
@@ -139,7 +214,7 @@ export default function Home() {
             </div>
           </div>
           <div className="metric-row">
-            <MetricChip icon={Database} label="SOURCE LAYER" value="SEC EDGAR" />
+            <MetricChip icon={Database} label="SOURCE LAYER" value="SEC + GLOBAL" />
             <MetricChip icon={BrainCircuit} label="SYNTHESIS" value="GEMINI" />
             <MetricChip icon={FileText} label="ARTIFACT" value="PDF REPORT" />
             <MetricChip icon={ShieldCheck} label="KEYS" value="SERVER-SIDE" />
@@ -148,7 +223,7 @@ export default function Home() {
 
         <section id="capabilities" className="capabilities-grid">
           {[
-            [Search, "SEC EDGAR ingestion", "Resolve issuers and inspect standardized Company Facts with primary-source links."],
+            [Search, "U.S. + international routing", "Use SEC EDGAR for U.S. issuers and supported exchange-qualified routes for international listings."],
             [Bot, "ReAct trace", "Observe the research path: entity resolution, tools, evidence, synthesis, and scorecard."],
             [FileText, "Cited reports", "Render financial evidence tables, source-aware narrative, and downloadable PDF artifacts."],
             [LockKeyhole, "Secure proxy", "API keys remain in the server environment; the browser receives only research output."],
@@ -163,11 +238,11 @@ export default function Home() {
           <div className="research-layout">
             <form onSubmit={launchResearch} className="research-form hud-panel">
               <CircuitCorner />
-              <label>ISSUER TICKER <span>// REQUIRED</span></label>
-              <div className="ticker-field"><span>$</span><input value={ticker} onChange={event => setTicker(event.target.value.toUpperCase())} maxLength={16} aria-label="Issuer ticker" placeholder="MSFT" /></div>
+              <label>ISSUER TICKER OR EXCHANGE SYMBOL <span>// REQUIRED</span></label>
+              <div className="ticker-field"><span>$</span><input value={ticker} onChange={event => setTicker(event.target.value.toUpperCase())} maxLength={16} aria-label="Issuer ticker or exchange symbol" placeholder="MSFT, HBL, or HBL.KA" /></div>
               <label>RESEARCH DIRECTIVE <span>// OPTIONAL</span></label>
               <textarea value={task} onChange={event => setTask(event.target.value)} maxLength={1500} aria-label="Research directive" />
-              <div className="form-meta"><span><Activity size={14} /> LIVE PRIMARY-SOURCE ROUTE</span><span>MAX 1,500 CHARS</span></div>
+              <div className="form-meta"><span><Activity size={14} /> SEC + INTERNATIONAL EVIDENCE ROUTES</span><span>MAX 1,500 CHARS</span></div>
               <button className="neon-button wide" disabled={isRunning} type="submit">
                 {isRunning ? <><Loader2 size={17} className="spin" /> REACT AGENT EXECUTING</> : <><Sparkles size={17} /> RUN QK RESEARCHER</>}
               </button>
@@ -209,18 +284,14 @@ export default function Home() {
           <CircuitCorner />
           <div className="panel-title"><FileText size={18} /><div><span>05 // SYNTHESIZED OUTPUT</span><h2>{output ? `${output.companyName} (${output.ticker})` : "Research report staging area"}</h2></div>{output?.reportUrl && <a className="download-button" href={output.reportUrl} target="_blank" rel="noreferrer"><Download size={16} /> DOWNLOAD PDF</a>}</div>
           {!hasResult && <div className="empty-report"><FileText size={34} /><p>Run a research directive to generate an evidence-backed financial report, XBRL statement table, and citation set.</p></div>}
-          {output && <div className="report-content">
-            <div className="report-narrative">{reportLines.map((line, index) => line.startsWith("#") ? <h3 key={`${line}-${index}`}>{line.replace(/^#+\s*/, "")}</h3> : line.startsWith("|") ? null : <p key={`${line}-${index}`}>{line}</p>)}</div>
-            <div className="financial-table-wrap"><h3>XBRL FINANCIAL EVIDENCE</h3><table><thead><tr><th>Metric</th><th>Reported value</th><th>Period end</th><th>Filed</th></tr></thead><tbody>{output.financials.map(row => <tr key={row.label}><td>{row.label}</td><td>{row.value === null ? "Not reported" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 }).format(row.value)}</td><td>{row.period}</td><td>{row.filed || "—"}</td></tr>)}</tbody></table></div>
-            <div className="citation-list"><h3>PRIMARY-SOURCE CITATIONS</h3>{output.citations.map((citation, index) => <a key={citation.url} href={citation.url} target="_blank" rel="noreferrer"><span>[{index + 1}]</span><div><b>{citation.label}</b><p>{citation.excerpt}</p></div><ExternalLink size={15} /></a>)}</div>
-          </div>}
+          {output && <CompletedReportContent output={output} />}
         </section>
 
         <section className="downloads-section">
           <div className="section-heading"><div><p className="eyebrow"><span>06</span> ARTIFACT ARCHIVE</p><h2>Generated reports &amp; scorecards</h2></div><p className="archive-note">Persisted research artifacts remain linked to their execution metadata.</p></div>
           <div className="archive-list">
             {!historyQuery.data?.length && <div className="archive-empty">No persisted reports yet. Execute a research directive to build the archive.</div>}
-            {historyQuery.data?.map(job => <div className="archive-row" key={job.id}><div className="archive-file"><FileText size={17} /><div><b>{job.companyName || job.ticker} / {job.ticker}</b><span>{job.status.toUpperCase()} · {new Date(job.createdAt).toLocaleString()}</span></div></div><div className="archive-actions">{job.reportUrl && <a href={job.reportUrl} target="_blank" rel="noreferrer"><Download size={15} /> PDF</a>}<span>{job.scorecard ? "SCORECARD RECORDED" : "TRACE AVAILABLE"}</span></div></div>)}
+            {historyQuery.data?.map(job => <button type="button" className="archive-row" key={job.id} onClick={() => { setActiveJobId(job.id); setVisibleTrace(0); window.history.replaceState(null, "", `?job=${encodeURIComponent(job.id)}#research-console`); }}><div className="archive-file"><FileText size={17} /><div><b>{job.companyName || job.ticker} / {job.ticker}</b><span>{job.status.toUpperCase()} · {new Date(job.createdAt).toLocaleString()}</span></div></div><div className="archive-actions">{job.reportUrl && <a href={job.reportUrl} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()}><Download size={15} /> PDF</a>}<span>{job.scorecard ? "OPEN REPORT" : "TRACE AVAILABLE"}</span></div></button>)}
           </div>
         </section>
       </main>

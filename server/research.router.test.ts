@@ -46,6 +46,8 @@ const output = {
   ticker: "MSFT",
   companyName: "Microsoft Corporation",
   cik: "0000789019",
+  exchange: "United States — SEC EDGAR registrant",
+  listingSymbol: "MSFT",
   sessionId: baseInput.sessionId,
   reportMarkdown: "# Microsoft",
   reportSummary: "Evidence-backed summary.",
@@ -63,7 +65,9 @@ describe("research router", () => {
     mocks.createResearchJob.mockResolvedValue(undefined);
     mocks.addTraceEvent.mockResolvedValue(undefined);
     mocks.updateResearchJob.mockResolvedValue(undefined);
-    mocks.getResearchJob.mockResolvedValue({ job: { id: baseInput.jobId, status: "succeeded" }, trace: [{ sequence: 1, label: "Entity resolution" }] });
+    mocks.getResearchJob
+      .mockResolvedValueOnce({ job: undefined, trace: [] })
+      .mockResolvedValueOnce({ job: { id: baseInput.jobId, status: "succeeded" }, trace: [{ sequence: 1, label: "Entity resolution" }] });
     mocks.listRecentResearchJobs.mockResolvedValue([{ id: "job_history", ticker: "MSFT", status: "succeeded" }]);
     mocks.sanitizeTicker.mockImplementation((value: string) => value.trim().toUpperCase());
     mocks.runFinancialResearch.mockImplementation(async ({ onTrace }: { onTrace: (event: { kind: "thought"; label: string; detail: string }) => Promise<void> }) => {
@@ -85,6 +89,34 @@ describe("research router", () => {
     expect(result).toMatchObject({ jobId: baseInput.jobId, output, trace: [{ sequence: 1, label: "Entity resolution" }] });
   });
 
+  it("returns a completed duplicate job without creating or running it again", async () => {
+    mocks.getResearchJob.mockReset();
+    mocks.getResearchJob.mockResolvedValue({
+      job: {
+        id: baseInput.jobId,
+        ticker: output.ticker,
+        companyName: output.companyName,
+        exchange: output.exchange,
+        listingSymbol: output.listingSymbol,
+        sourceRoute: output.cik,
+        sessionId: output.sessionId,
+        status: "succeeded",
+        reportMarkdown: output.reportMarkdown,
+        reportSummary: output.reportSummary,
+        citations: output.citations,
+        financials: output.financials,
+        scorecard: output.scorecard,
+        reportUrl: output.reportUrl,
+      },
+      trace: [{ sequence: 1, label: "Entity resolution" }],
+    });
+
+    const result = await createCaller().research.execute(baseInput);
+    expect(result).toMatchObject({ jobId: baseInput.jobId, output });
+    expect(mocks.createResearchJob).not.toHaveBeenCalled();
+    expect(mocks.runFinancialResearch).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid tickers before job persistence", async () => {
     mocks.sanitizeTicker.mockImplementation(() => {
       throw new Error("Enter a valid listed-company ticker.");
@@ -103,6 +135,8 @@ describe("research router", () => {
   });
 
   it("returns persisted job detail and history through public read procedures", async () => {
+    mocks.getResearchJob.mockReset();
+    mocks.getResearchJob.mockResolvedValue({ job: { id: baseInput.jobId, status: "succeeded" }, trace: [{ sequence: 1, label: "Entity resolution" }] });
     await expect(createCaller().research.get({ jobId: baseInput.jobId })).resolves.toMatchObject({ job: { id: baseInput.jobId }, trace: [{ sequence: 1 }] });
     await expect(createCaller().research.history()).resolves.toEqual([{ id: "job_history", ticker: "MSFT", status: "succeeded" }]);
   });
